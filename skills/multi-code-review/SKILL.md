@@ -2,7 +2,7 @@
 name: multi-code-review
 description: Review code changes with the multi-code-review MCP server across security, architecture, best-practices, testing, correctness and reliability, triage the findings with the user, and record what the team decided so later reviews follow it. Use before opening or updating a pull request, when asked to review a branch, worktree or PR, to triage review findings, or to get a list of what to fix.
 metadata:
-  version: 0.1.0
+  version: 0.1.1
 ---
 
 # multi-code-review
@@ -21,6 +21,12 @@ is how the review learns the codebase.
 
 ## Review
 
+Review before the first push for a pull request, not after cloud reviewers
+have answered: each push-and-wait round costs minutes, and a local review takes
+one or two.
+
+0. Run the tests with coverage first (lcov, Cobertura, JaCoCo ...), so
+   `testing-coverage` can judge the changed lines; without a report it skips them.
 1. If a category says "no analyzer" for a stack, or a note says a profile is
    not running, call `detect_stack` and tell the user to run `./setup.sh`.
    Call `run_review` with the absolute path of the repository or worktree.
@@ -37,9 +43,15 @@ is how the review learns the codebase.
      it breaks and the recorded reason; never re-argue it.
    - 📋 **to fix** (D-xxxx): decided, not done yet.
 3. Treat analyzer findings as facts. Verify one against the code before calling
-   it a false positive, and say what you checked.
+   it a false positive, and say what you checked. A flood of one rule usually
+   means a missing analyzer config, not a flood of bugs: knip reporting test
+   files as unused, and every export only tests import, means the repo has no
+   knip config. Offer one (`entry` = the test globs, `ignoreExportsUsedInFile:
+   true`) and review again before triaging.
 4. Then review the diff yourself, only where tools are blind. A category whose
-   row says "no analyzer" depends on you entirely.
+   row says "no analyzer" depends on you entirely, and so does every file a note
+   says the LLM reviewers skipped (over the prompt budget) or did not finish
+   (out of time): say the model review was partial, and cover those files.
    - **architecture**: fit with `AGENTS.md`, `docs/adr/` and module boundaries.
    - **testing**: do the tests assert the behaviour that changed, with edge cases?
    - **correctness**: logic, units, time zones, unhandled states.
