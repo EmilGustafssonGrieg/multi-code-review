@@ -4,7 +4,7 @@
 
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { isAbsolute, join, sep } from 'node:path';
+import { isAbsolute, join, posix, sep, win32 } from 'node:path';
 import { promisify } from 'node:util';
 import { isCloudTemplate, TEMPLATE_CANDIDATES } from './detect.ts';
 import { parseUnifiedDiff, type ChangedLines } from './diff.ts';
@@ -22,6 +22,29 @@ async function git(cwd: string, args: string[]): Promise<string> {
   return stdout;
 }
 
+/** Translate a Windows host path into the Linux path where MCR_ROOT is mounted. */
+export function containerPath(path: string, mcrRoot: string, hostRoot = process.env.MCR_HOST_ROOT): string {
+  if (!hostRoot || !/^[A-Za-z]:[\\/]|^\\\\/.test(path)) return path;
+  const inside = win32.relative(win32.resolve(hostRoot), win32.resolve(path));
+  if (inside === '') return mcrRoot;
+  if (win32.isAbsolute(inside) || inside === '..' || inside.startsWith(`..\\`)) {
+    throw new Error(`${path} is outside MCR_ROOT (${hostRoot}); widen MCR_ROOT in the compose setup to review it`);
+  }
+  return posix.join(mcrRoot, ...inside.split('\\'));
+}
+
+/** Translate a mounted container path back to the path the calling harness uses. */
+export function hostPath(path: string, mcrRoot: string, hostRoot = process.env.MCR_HOST_ROOT): string {
+  if (!hostRoot) return path;
+  const inside = posix.relative(mcrRoot, path);
+  if (inside === '') return hostRoot;
+  if (inside === '..' || inside.startsWith('../') || posix.isAbsolute(inside)) {
+    throw new Error(`${path} is outside MCR_ROOT (${mcrRoot})`);
+  }
+  // Compose sets MCR_HOST_ROOT on every host: only a Windows root takes Windows separators.
+  return (/^[A-Za-z]:[\\/]|^\\\\/.test(hostRoot) ? win32 : posix).resolve(hostRoot, ...inside.split('/'));
+}
+
 /** Commit messages since the merge base, newest first (at most 50); [] when there are none or git fails. */
 export async function commitMessages(repoRoot: string, mergeBase: string): Promise<string[]> {
   try {
@@ -34,6 +57,7 @@ export async function commitMessages(repoRoot: string, mergeBase: string): Promi
 
 /** The path must exist, be inside MCR_ROOT, and be (inside) a git work tree. */
 export async function resolveRepo(path: string, mcrRoot: string): Promise<string> {
+  path = containerPath(path, mcrRoot);
   if (!isAbsolute(path)) throw new Error(`path must be absolute: ${path}`);
   const real = realpathSync(path);
   const allowed = realpathSync(mcrRoot);

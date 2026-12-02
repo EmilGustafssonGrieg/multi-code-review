@@ -11,12 +11,14 @@
 # Services without a profile (core) always run; the rest run when their
 # profile is in COMPOSE_PROFILES. gateway/src/catalog.ts lists the same set.
 #
-# MCR_ROOT is mounted read-only at the same path as on the host, so a harness
-# can pass its own absolute paths and git worktrees (whose .git file points at
-# an absolute host path) resolve. Everything to review must live under it.
+# MCR_ROOT is mounted read-only. On Unix it usually has the same path in the
+# container; Windows uses MCR_CONTAINER_ROOT because Linux containers cannot
+# mount a drive-letter path. MCR_HOST_ROOT maps harness host paths at the gateway.
 
 name: multi-code-review
 
+# Analyzer anchors set no image: services sharing one tag race to export it
+# ("already exists"). Each gets its own tag; build cache and layers are shared.
 x-analyzer: &analyzer
   restart: unless-stopped
   # A ceiling, not a reservation: a tool that needs more fails with an error
@@ -28,160 +30,147 @@ x-analyzer: &analyzer
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
   volumes:
-    - ${MCR_ROOT:-${HOME}/Source}:${MCR_ROOT:-${HOME}/Source}:ro
+    - type: bind
+      source: ${MCR_HOST_ROOT:-${MCR_ROOT:-${HOME}/Source}}
+      target: ${MCR_CONTAINER_ROOT:-${MCR_ROOT:-${HOME}/Source}}
+      read_only: true
 
 x-env: &env
-  MCR_ROOT: ${MCR_ROOT:-${HOME}/Source}
+  MCR_ROOT: ${MCR_CONTAINER_ROOT:-${MCR_ROOT:-${HOME}/Source}}
+  MCR_HOST_ROOT: ${MCR_HOST_ROOT:-${MCR_ROOT:-${HOME}/Source}}
 
 x-semgrep: &semgrep
   <<: *analyzer
   mem_limit: 1536m
   build: { context: analyzers, dockerfile: semgrep/Dockerfile }
-  image: multi-code-review/semgrep:dev
 
 x-gitleaks: &gitleaks
   <<: *analyzer
   build: { context: analyzers, dockerfile: gitleaks/Dockerfile }
-  image: multi-code-review/gitleaks:dev
 
 x-osv: &osv
   <<: *analyzer
   mem_limit: 1g
   build: { context: analyzers, dockerfile: osv/Dockerfile }
-  image: multi-code-review/osv:dev
 
 x-coverage: &coverage
   <<: *analyzer
   build: { context: analyzers, dockerfile: coverage/Dockerfile }
-  image: multi-code-review/coverage:dev
 
 x-zizmor: &zizmor
   <<: *analyzer
   profiles: [infra]
   build: { context: analyzers, dockerfile: zizmor/Dockerfile }
-  image: multi-code-review/zizmor:dev
 
 x-mitre-attack: &mitre-attack
   <<: *analyzer
   build: { context: analyzers, dockerfile: mitre-attack/Dockerfile }
-  image: multi-code-review/mitre-attack:dev
 
 x-hadolint: &hadolint
   <<: *analyzer
   profiles: [infra]
   build: { context: analyzers, dockerfile: hadolint/Dockerfile }
-  image: multi-code-review/hadolint:dev
 
 x-checkov: &checkov
   <<: *analyzer
   mem_limit: 1g
   profiles: [infra]
   build: { context: analyzers, dockerfile: checkov/Dockerfile }
-  image: multi-code-review/checkov:dev
 
 x-actionlint: &actionlint
   <<: *analyzer
   profiles: [infra]
   build: { context: analyzers, dockerfile: actionlint/Dockerfile }
-  image: multi-code-review/actionlint:dev
 
 x-depcruise: &depcruise
   <<: *analyzer
   mem_limit: 1g
   profiles: [node]
   build: { context: analyzers, dockerfile: depcruise/Dockerfile }
-  image: multi-code-review/depcruise:dev
 
 x-packwerk: &packwerk
   <<: *analyzer
   profiles: [ruby]
   build: { context: analyzers, dockerfile: packwerk/Dockerfile }
-  image: multi-code-review/packwerk:dev
 
 # Reads the results of the repo's own architecture tests; never runs them.
 x-archtests: &archtests
   <<: *analyzer
   build: { context: analyzers, dockerfile: archtests/Dockerfile }
-  image: multi-code-review/archtests:dev
 
 x-knip: &knip
   <<: *analyzer
   mem_limit: 1536m
   profiles: [node]
   build: { context: analyzers, dockerfile: knip/Dockerfile }
-  image: multi-code-review/knip:dev
 
 x-import-linter: &import-linter
   <<: *analyzer
   profiles: [python]
   build: { context: analyzers, dockerfile: import-linter/Dockerfile }
-  image: multi-code-review/import-linter:dev
 
 x-deptrac: &deptrac
   <<: *analyzer
   mem_limit: 1280m
   profiles: [php]
   build: { context: analyzers, dockerfile: deptrac/Dockerfile }
-  image: multi-code-review/deptrac:dev
 
 x-go-arch-lint: &go-arch-lint
   <<: *analyzer
   mem_limit: 1g
   profiles: [go]
   build: { context: analyzers, dockerfile: go-arch-lint/Dockerfile }
-  image: multi-code-review/go-arch-lint:dev
   volumes:
-    - ${MCR_ROOT:-${HOME}/Source}:${MCR_ROOT:-${HOME}/Source}:ro
-    - ${MCR_GOMODCACHE:-${HOME}/go/pkg/mod}:${MCR_GOMODCACHE:-${HOME}/go/pkg/mod}:ro
+    - type: bind
+      source: ${MCR_HOST_ROOT:-${MCR_ROOT:-${HOME}/Source}}
+      target: ${MCR_CONTAINER_ROOT:-${MCR_ROOT:-${HOME}/Source}}
+      read_only: true
+    - type: bind
+      source: ${MCR_HOST_GOMODCACHE:-${MCR_GOMODCACHE:-${HOME}/go/pkg/mod}}
+      target: ${MCR_GOMODCACHE:-${HOME}/go/pkg/mod}
+      read_only: true
 
 x-node: &node
   <<: *analyzer
   mem_limit: 2g
   profiles: [node]
   build: { context: analyzers, dockerfile: ts/Dockerfile }
-  image: multi-code-review/ts:dev
 
 x-pmd: &pmd
   <<: *analyzer
   mem_limit: 1536m
   profiles: [jvm]
   build: { context: analyzers, dockerfile: pmd/Dockerfile }
-  image: multi-code-review/pmd:dev
 
 x-detekt: &detekt
   <<: *analyzer
   mem_limit: 1536m
   profiles: [jvm]
   build: { context: analyzers, dockerfile: detekt/Dockerfile }
-  image: multi-code-review/detekt:dev
 
 x-php: &php
   <<: *analyzer
   mem_limit: 1g
   profiles: [php]
   build: { context: analyzers, dockerfile: php/Dockerfile }
-  image: multi-code-review/php:dev
 
 x-cppcheck: &cppcheck
   <<: *analyzer
   mem_limit: 1g
   profiles: [cpp]
   build: { context: analyzers, dockerfile: cppcheck/Dockerfile }
-  image: multi-code-review/cppcheck:dev
 
 x-python: &python
   <<: *analyzer
   mem_limit: 768m
   profiles: [python]
   build: { context: analyzers, dockerfile: python/Dockerfile }
-  image: multi-code-review/python:dev
 
 x-ruby: &ruby
   <<: *analyzer
   mem_limit: 1g
   profiles: [ruby]
   build: { context: analyzers, dockerfile: ruby/Dockerfile }
-  image: multi-code-review/ruby:dev
 
 # C#/VB.NET: Roslyn builds the project offline from the host's restore
 # (obj/project.assets.json) and NuGet cache, mounted read-only at the same path.
@@ -190,11 +179,16 @@ x-dotnet: &dotnet
   mem_limit: 4g
   profiles: [dotnet]
   build: { context: analyzers, dockerfile: dotnet/Dockerfile }
-  image: multi-code-review/dotnet:dev
   tmpfs: ["/tmp:exec,size=2g"]
   volumes:
-    - ${MCR_ROOT:-${HOME}/Source}:${MCR_ROOT:-${HOME}/Source}:ro
-    - ${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}:${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}:ro
+    - type: bind
+      source: ${MCR_HOST_ROOT:-${MCR_ROOT:-${HOME}/Source}}
+      target: ${MCR_CONTAINER_ROOT:-${MCR_ROOT:-${HOME}/Source}}
+      read_only: true
+    - type: bind
+      source: ${MCR_HOST_NUGET_PACKAGES:-${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}}
+      target: ${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}
+      read_only: true
 
 # Go needs module dependencies offline: the host's module cache, read-only.
 x-go: &go
@@ -202,10 +196,15 @@ x-go: &go
   mem_limit: 2g
   profiles: [go]
   build: { context: analyzers, dockerfile: go/Dockerfile }
-  image: multi-code-review/go:dev
   volumes:
-    - ${MCR_ROOT:-${HOME}/Source}:${MCR_ROOT:-${HOME}/Source}:ro
-    - ${MCR_GOMODCACHE:-${HOME}/go/pkg/mod}:${MCR_GOMODCACHE:-${HOME}/go/pkg/mod}:ro
+    - type: bind
+      source: ${MCR_HOST_ROOT:-${MCR_ROOT:-${HOME}/Source}}
+      target: ${MCR_CONTAINER_ROOT:-${MCR_ROOT:-${HOME}/Source}}
+      read_only: true
+    - type: bind
+      source: ${MCR_HOST_GOMODCACHE:-${MCR_GOMODCACHE:-${HOME}/go/pkg/mod}}
+      target: ${MCR_GOMODCACHE:-${HOME}/go/pkg/mod}
+      read_only: true
 
 # The LLM reviewers are the only containers with a route out, and only to
 # reach the LLM API. They read the repo through read-only tools and never get
@@ -215,7 +214,6 @@ x-llm: &llm
   mem_limit: 256m
   profiles: [llm]
   build: { context: analyzers, dockerfile: llm/Dockerfile }
-  image: multi-code-review/llm:dev
   networks: [llm, llm-egress]
   secrets: [llm_api_key]
 
@@ -255,7 +253,10 @@ services:
     # The gateway asks Jev (TypeSafe) for typed judgments when this secret holds a key.
     secrets: [typesafe_api_key]
     volumes:
-      - ${MCR_ROOT:-${HOME}/Source}:${MCR_ROOT:-${HOME}/Source}:ro
+      - type: bind
+        source: ${MCR_HOST_ROOT:-${MCR_ROOT:-${HOME}/Source}}
+        target: ${MCR_CONTAINER_ROOT:-${MCR_ROOT:-${HOME}/Source}}
+        read_only: true
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:7700/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 30s
