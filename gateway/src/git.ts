@@ -4,45 +4,24 @@
 
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { isAbsolute, join, posix, sep, win32 } from 'node:path';
+import { isAbsolute, join, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { isCloudTemplate, TEMPLATE_CANDIDATES } from './detect.ts';
 import { parseUnifiedDiff, type ChangedLines } from './diff.ts';
+import { containerPath } from './paths.ts';
 
 const exec = promisify(execFile);
 
 const DEFAULT_BASES = ['origin/develop', 'origin/main', 'origin/master', 'develop', 'main', 'master'];
 
+// autocrlf=input: a Windows checkout (CRLF on disk, LF in git) must not show every line as changed.
 async function git(cwd: string, args: string[]): Promise<string> {
-  const { stdout } = await exec('git', ['-c', 'safe.directory=*', '-c', 'core.quotePath=false', ...args], {
+  const { stdout } = await exec('git', ['-c', 'safe.directory=*', '-c', 'core.quotePath=false', '-c', 'core.autocrlf=input', ...args], {
     cwd,
     env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
     maxBuffer: 64 * 1024 * 1024,
   });
   return stdout;
-}
-
-/** Translate a Windows host path into the Linux path where MCR_ROOT is mounted. */
-export function containerPath(path: string, mcrRoot: string, hostRoot = process.env.MCR_HOST_ROOT): string {
-  if (!hostRoot || !/^[A-Za-z]:[\\/]|^\\\\/.test(path)) return path;
-  const inside = win32.relative(win32.resolve(hostRoot), win32.resolve(path));
-  if (inside === '') return mcrRoot;
-  if (win32.isAbsolute(inside) || inside === '..' || inside.startsWith(`..\\`)) {
-    throw new Error(`${path} is outside MCR_ROOT (${hostRoot}); widen MCR_ROOT in the compose setup to review it`);
-  }
-  return posix.join(mcrRoot, ...inside.split('\\'));
-}
-
-/** Translate a mounted container path back to the path the calling harness uses. */
-export function hostPath(path: string, mcrRoot: string, hostRoot = process.env.MCR_HOST_ROOT): string {
-  if (!hostRoot) return path;
-  const inside = posix.relative(mcrRoot, path);
-  if (inside === '') return hostRoot;
-  if (inside === '..' || inside.startsWith('../') || posix.isAbsolute(inside)) {
-    throw new Error(`${path} is outside MCR_ROOT (${mcrRoot})`);
-  }
-  // Compose sets MCR_HOST_ROOT on every host: only a Windows root takes Windows separators.
-  return (/^[A-Za-z]:[\\/]|^\\\\/.test(hostRoot) ? win32 : posix).resolve(hostRoot, ...inside.split('/'));
 }
 
 /** Commit messages since the merge base, newest first (at most 50); [] when there are none or git fails. */

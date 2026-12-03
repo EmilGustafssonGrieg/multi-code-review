@@ -9,7 +9,7 @@
 // and the dashboard show each analyzer separately. `review-mcp` carries the
 // MCP endpoint, its health check and links.
 
-import { execFileSync, execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,11 +26,6 @@ function runSetup(args: string[], stdio: 'inherit' | 'ignore' = 'inherit'): void
     else execFileSync(join(ROOT, 'setup.sh'), args, { cwd: ROOT, stdio });
 }
 
-function installGatewayDependencies(): void {
-    // Through a shell: Node won't spawn pnpm.cmd directly on Windows (EINVAL).
-    execSync('pnpm i', { cwd: join(ROOT, 'gateway'), stdio: 'inherit' });
-}
-
 function envValue(name: string): string | undefined {
     if (!existsSync(ENV_FILE)) return undefined;
     const line = readFileSync(ENV_FILE, 'utf8').split('\n').reverse().find((l) => l.startsWith(`${name}=`));
@@ -41,7 +36,6 @@ function envValue(name: string): string | undefined {
 if (envValue('COMPOSE_PROFILES') === undefined) {
     runSetup(['--dry-run']);
 }
-installGatewayDependencies();
 
 const profiles = activeProfiles(envValue('COMPOSE_PROFILES'));
 const port = Number(envValue('MCR_PORT') ?? 7700);

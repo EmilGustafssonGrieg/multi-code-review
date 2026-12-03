@@ -5,4 +5,3 @@ secrets/
 .env
 dist/
 .aspire/
-gateway/pnpm-lock.yaml

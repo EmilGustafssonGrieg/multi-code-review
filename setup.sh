@@ -142,10 +142,6 @@ echo "▸ Wrote .env: COMPOSE_PROFILES=$shown" >&2
 
 [ "$DRY" = 1 ] && exit 0
 
-echo "▸ Installing gateway dependencies…" >&2
-command -v pnpm >/dev/null 2>&1 || { echo "✖ pnpm is required to install gateway dependencies" >&2; exit 1; }
-(cd gateway && pnpm i)
-
 # Secrets are files; compose needs the file to exist even when llm is off.
 mkdir -p secrets && touch secrets/llm_api_key secrets/typesafe_api_key && chmod 600 secrets/*
 if [ "$OFFLINE" = 0 ] && [ -s secrets/typesafe_api_key ]; then echo "▸ Jev (TypeSafe) judges findings and risk tier." >&2; fi

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { containerPath, hostPath } from '../src/git.ts';
+import { containerPath, hostPath } from '../src/paths.ts';
 
 describe('host and container paths', () => {
   const containerRoot = '/mcr-root';
@@ -23,5 +23,10 @@ describe('host and container paths', () => {
 
   it('keeps Unix host paths Unix', () => {
     expect(hostPath('/home/x/Source/repo/.mcr', '/home/x/Source', '/home/x/Source')).toBe('/home/x/Source/repo/.mcr');
+  });
+
+  it('leaves a realpath under a symlinked root alone when host and container roots match', () => {
+    // MCR_ROOT=/home/x/Source -> /data/src; review.repoRoot comes from realpathSync.
+    expect(hostPath('/data/src/repo', '/home/x/Source', '/home/x/Source')).toBe('/data/src/repo');
   });
 });

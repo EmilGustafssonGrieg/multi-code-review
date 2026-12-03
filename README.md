@@ -185,8 +185,7 @@ aspire start                 # builds, scans the code, starts what it needs
 node scripts/status.mjs      # MCP URL, tools, dashboard link
 ```
 
-Or without Aspire (PowerShell on Windows, Bash elsewhere). Startup installs the
-gateway dependencies with `pnpm i`:
+Or without Aspire (PowerShell on Windows, Bash elsewhere):
 
 ```bash
 ./setup.sh                   # first time: a few questions, then it starts what your code needs
@@ -202,6 +201,15 @@ gateway dependencies with `pnpm i`:
 .\setup.ps1 -Offline
 .\setup.ps1 -DryRun
 ```
+
+**Known issues on Windows.** The containers see `MCR_ROOT` at `/mcr-root`, so
+absolute `C:\…` paths written into the repo don't resolve there:
+
+- **.NET (Roslyn):** `obj/project.assets.json` names the host's NuGet cache
+  (`C:\Users\…\.nuget\packages`), but the cache is mounted at `/nuget/packages`.
+  Roslyn findings may be missing for projects that need restored packages.
+- **Git worktrees:** a worktree's `.git` file holds an absolute `C:\…` path, so
+  git in the containers can't open it. Review the main checkout instead.
 
 **First run.** The setup script asks three things and saves the answers in `.env`:
 where your code is (`MCR_ROOT`), which repos to size the stack for

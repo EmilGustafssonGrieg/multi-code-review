@@ -28,16 +28,18 @@ function Resolve-CodePath([string]$Path) {
   return $resolved.TrimEnd('\')
 }
 
+$containerRoot = '/mcr-root'
+
 function To-ContainerPath([string]$Path, [string]$HostRoot) {
   $normalizedRoot = $HostRoot.TrimEnd('\', '/')
   $comparison = [StringComparison]::OrdinalIgnoreCase
-  if ($Path.Equals($normalizedRoot, $comparison)) { return '/mcr-root' }
+  if ($Path.Equals($normalizedRoot, $comparison)) { return $containerRoot }
   $prefix = $normalizedRoot + '\'
   if (-not $Path.StartsWith($prefix, $comparison)) {
     throw "$Path is outside MCR_ROOT ($HostRoot)"
   }
   $relative = $Path.Substring($prefix.Length)
-  return '/mcr-root/' + ($relative -replace '\\', '/')
+  return "$containerRoot/" + ($relative -replace '\\', '/')
 }
 
 function Get-CommonParent([string[]]$Paths) {
@@ -128,7 +130,6 @@ if ($repos.Count -eq 0 -and $scan) {
   $scan = $repos -join ';'
 }
 
-$containerRoot = '/mcr-root'
 $env:MCR_ROOT = $root
 $env:MCR_HOST_ROOT = $root
 $env:MCR_CONTAINER_ROOT = $containerRoot
@@ -208,18 +209,6 @@ $env:MCR_PROFILES = $profiles
 if ($Offline) { $env:MCR_JEV = 'off' }
 Write-Host ("Wrote .env: COMPOSE_PROFILES={0}" -f $(if ($profiles) { $profiles } else { '(core only)' }))
 if ($DryRun) { exit 0 }
-
-Write-Host 'Installing gateway dependencies...'
-if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
-  throw 'pnpm is required to install gateway dependencies'
-}
-Push-Location gateway
-try {
-  & pnpm i
-  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-} finally {
-  Pop-Location
-}
 
 Write-Host 'Starting analyzers...'
 & docker compose up -d --build --remove-orphans
