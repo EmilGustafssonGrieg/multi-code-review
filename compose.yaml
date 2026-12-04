@@ -21,6 +21,9 @@ name: multi-code-review
 # that build the same tag race to export it ("already exists", Compose v5).
 x-analyzer: &analyzer
   restart: unless-stopped
+  # Images are local builds: never pull. Services that reuse another service's
+  # image (no build:) would otherwise try Docker Hub and fail with "denied".
+  pull_policy: never
   # A ceiling, not a reservation: a tool that needs more fails with an error
   # instead of taking the machine's memory. Heavier images raise it below.
   mem_limit: 512m
