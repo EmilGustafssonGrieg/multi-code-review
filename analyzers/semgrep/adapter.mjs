@@ -2,7 +2,7 @@
 // split by category at build time: this container loads /rules/<MCR_CATEGORY>.
 // A low-confidence rule never blocks.
 
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run, serve } from '../_kit/serve.mjs';
 
@@ -16,6 +16,27 @@ const info = {
   languages: ['typescript', 'javascript', 'python', 'go', 'java', 'kotlin', 'scala', 'csharp', 'ruby', 'php', 'rust', 'c', 'swift', 'dockerfile', 'yaml', 'bash'],
   extensions: ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.py', '.go', '.java', '.kt', '.kts', '.scala', '.cs', '.rb', '.php', '.rs', '.c', '.h', '.swift', '.yml', '.yaml', '.properties', '.sh', 'Dockerfile'],
 };
+
+// C# 12 primary constructors (`class A(int x)`); Semgrep's parser can't read them yet (1.188).
+const PRIMARY_CTOR = /\b(?:class|struct)\s+\w+\s*(?:<[^>]*>)?\s*\(/;
+
+// Semgrep errors as notes. Parse errors in C# files with a primary constructor collapse into one line:
+// Roslyn (dotnet) reads those files, so they are expected, not a problem to look at.
+export function notesOf(errors, readFile) {
+  const skipped = new Set();
+  const notes = [];
+  for (const e of errors) {
+    const text = `${e.path ?? ''} ${e.message ?? e.type ?? ''}`.trim();
+    if (e.path?.endsWith('.cs') && /syntax error/i.test(e.message ?? '') && PRIMARY_CTOR.test(readFile(e.path) ?? '')) skipped.add(e.path);
+    else notes.push(text);
+  }
+  if (skipped.size) {
+    const files = [...skipped];
+    const list = files.slice(0, 5).join(', ') + (files.length > 5 ? ` and ${files.length - 5} more` : '');
+    notes.unshift(`semgrep can't parse C# primary constructors, so it skipped ${files.length} file(s); Roslyn covers them: ${list}`);
+  }
+  return notes.slice(0, 20);
+}
 
 export function severityOf(semgrepSeverity, metadata = {}) {
   const base = { ERROR: 'high', WARNING: 'medium', INFO: 'low' }[semgrepSeverity] ?? 'medium';
@@ -53,7 +74,9 @@ async function analyze({ root, files, category }) {
       helpUri: metadata.source ?? (Array.isArray(metadata.references) ? metadata.references[0] : undefined),
     };
   });
-  const notes = (parsed.errors ?? []).slice(0, 20).map((e) => `${e.path ?? ''} ${e.message ?? e.type ?? ''}`.trim());
+  const notes = notesOf(parsed.errors ?? [], (path) => {
+    try { return readFileSync(join(root, path), 'utf8'); } catch { return undefined; }
+  });
   return { findings, notes };
 }
 

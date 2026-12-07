@@ -97,4 +97,9 @@ describe('roslyn analyzer', () => {
     const out = '/p/A.csproj : error NETSDK1004: Assets file not found. [/p/A.csproj]\n  warning CS0168: x\n/p/A.csproj : error NETSDK1004: Assets file not found. [/p/A.csproj]\n';
     expect(buildErrors(out)).toEqual(['/p/A.csproj : error NETSDK1004: Assets file not found.']);
   });
+
+  it('extracts MSBuild errors without a code', () => {
+    const out = '/n/xunit.targets(16,5): error : xUnit.net v3 test projects must build an app host. [/p/T.csproj]\n';
+    expect(buildErrors(out)).toEqual(['/n/xunit.targets(16,5): error : xUnit.net v3 test projects must build an app host.']);
+  });
 });

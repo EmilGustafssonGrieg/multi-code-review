@@ -12,6 +12,8 @@ import { run, serve } from '../_kit/serve.mjs';
 
 const PROPS = fileURLToPath(new URL('./mcr.props', import.meta.url));
 const TIMEOUT = Number(process.env.MCR_DOTNET_TIMEOUT_MS ?? 600_000);
+// MSBuild nodes per build; each compiles in its own process, so memory grows with it.
+const MAX_CPU = Math.max(1, Number(process.env.MCR_DOTNET_MAX_CPU) || 4);
 const NUGET = process.env.MCR_NUGET_PACKAGES ?? process.env.NUGET_PACKAGES;
 const EXTENSIONS = ['.cs', '.vb'];
 const PROJECT_FOR = { '.cs': '.csproj', '.vb': '.vbproj' };
@@ -195,7 +197,8 @@ function restoreProblem(project, rel) {
 
 /** MSBuild's error lines (deduped, without the trailing project tag). */
 export function buildErrors(output) {
-  const lines = output.split('\n').filter((l) => /: error [A-Z]+\d+/.test(l)).map((l) => l.replace(/\s+\[[^\]]+\]\s*$/, '').trim());
+  // Package targets often raise errors without a code (`: error : …`).
+  const lines = output.split('\n').filter((l) => /: error(?: [A-Z]+\d+)? ?:/.test(l)).map((l) => l.replace(/\s+\[[^\]]+\]\s*$/, '').trim());
   return [...new Set(lines)];
 }
 
@@ -232,10 +235,10 @@ async function analyze({ root, files }) {
       const result = await run(
         'dotnet',
         [
-          'build', project, '--no-restore', '-nologo', '--disable-build-servers', '-nodeReuse:false', '-v:q', '-clp:NoSummary',
+          'build', project, '--no-restore', '-nologo', '--disable-build-servers', '-nodeReuse:false', `-m:${MAX_CPU}`, '-v:q', '-clp:NoSummary',
           `-p:CustomAfterDirectoryBuildProps=${PROPS}`, `-p:McrOut=${out}`,
           '-p:EnforceCodeStyleInBuild=false', '-p:TreatWarningsAsErrors=false', '-p:CodeAnalysisTreatWarningsAsErrors=false',
-          '-p:RunAnalyzersDuringBuild=true', '-p:UseSharedCompilation=false', '-p:UseAppHost=false',
+          '-p:RunAnalyzersDuringBuild=true', '-p:UseSharedCompilation=false',
         ],
         { cwd: '/tmp', timeout: TIMEOUT, env: { ...process.env, ...(NUGET ? { NUGET_PACKAGES: NUGET } : {}) } },
       );

@@ -408,7 +408,7 @@ five Roslyn, six ESLint containers) take turns instead of doing the same heavy
 work at once, which cut that peak from 8 GB to 5 GB for 8 seconds more on a
 whole-repo review; the LLM reviewers, light but slow, still run side by side.
 Every container has a memory ceiling (`mem_limit` in `compose.yaml`: 512 MB by
-default, up to 4 GB for Roslyn's build). A ceiling reserves nothing: a tool
+default, 6 GB for Roslyn's build: `MCR_DOTNET_MEM`). A ceiling reserves nothing: a tool
 that hits it fails that one analysis with an error, and the machine keeps its
 memory.
 
@@ -602,7 +602,7 @@ harness ──MCP/HTTP──▶ review-mcp gateway (127.0.0.1:7700)
 | core | always | `{security,best-practices,correctness,reliability}-semgrep`, `security-gitleaks` (secrets in the files under review, redacted; repo `.gitleaks.toml` if any), `security-osv` (changed lockfiles, offline vulnerability database), `security-mitre-attack` (MITRE ATT&CK techniques), `testing-coverage` (diff coverage); all three below |
 | node | JS/TS found | `*-eslint` (all six), `correctness-tsc`, from the repo's own `node_modules`; `architecture-depcruise` (repo `.dependency-cruiser.*` if any); `best-practices-knip` (repo knip config if any) |
 | jvm | Java/Kotlin found | `*-pmd` (Java, repo ruleset if any), `*-detekt` (Kotlin, `.kt`/`.kts`, repo `detekt.yml` if any), `architecture-archunit` (JUnit XML the repo's test run wrote) |
-| dotnet | C#/VB.NET found | `*-roslyn`: `dotnet build --no-restore` into `/tmp`, from the host's `obj/project.assets.json` and NuGet cache (mounted read-only); also `.mcr/sarif/**/*.sarif`; `architecture-netarchtest` (TRX the repo's test run wrote) |
+| dotnet | C#/VB.NET found | `*-roslyn`: `dotnet build --no-restore` into `/tmp` (SDKs 10 and 11 side by side), from the host's `obj/project.assets.json` and NuGet cache (mounted read-only); also `.mcr/sarif/**/*.sarif`; `architecture-netarchtest` (TRX the repo's test run wrote) |
 | php | PHP found | `*-phpstan` (repo `phpstan.neon` if any, else level 5); `architecture-deptrac` (only with a deptrac config) |
 | cpp | C/C++ found | `*-cppcheck` |
 | python | Python found | `*-ruff`, `security-bandit` (Ruff's S rules are left to Bandit); `architecture-import-linter` (only with import-linter contracts) |
@@ -782,6 +782,7 @@ harness ──MCP/HTTP──▶ review-mcp gateway (127.0.0.1:7700)
 | `MCR_JEV_MODEL`, `MCR_JEV_TIMEOUT_MS` | `jev-1.13.0`, `10000` | Pinned Jev model, per-request timeout |
 | `MCR_ANALYZE_TIMEOUT_MS`, `MCR_TOOL_TIMEOUT_MS` | `300000`, `300000` | Gateway wait per analyzer; analyzer kill timer for its tool |
 | `MCR_DOTNET_TIMEOUT_MS` | `600000` | `dotnet build` in the roslyn analyzer |
+| `MCR_DOTNET_MAX_CPU`, `MCR_DOTNET_MEM` | `4`, `6g` | MSBuild nodes per roslyn build; memory ceiling of each roslyn container (exit 137 means raise it or lower the nodes) |
 | `MCR_REPORT_TTL_DAYS` | `7` | How long review pages are kept |
 | `MCR_ALLOWED_HOSTS`, `MCR_REPORTS_URL` | `127.0.0.1:<port>,localhost:<port>`, `http://<first host>/reports` | Host headers the gateway answers (DNS-rebinding guard); base of report links |
 | `MCR_NUGET_PACKAGES`, `MCR_GOMODCACHE` | `~/.nuget/packages`, `~/go/pkg/mod` | Host caches for .NET and Go |

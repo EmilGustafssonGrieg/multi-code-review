@@ -178,9 +178,11 @@ x-ruby: &ruby
 # C#/VB.NET: Roslyn builds the project offline from the host's restore
 # (obj/project.assets.json) and NuGet cache, mounted read-only at the same path
 # (not on Windows: README, Known issues on Windows).
+# The build's peak grows with MSBuild nodes (MCR_DOTNET_MAX_CPU) and the
+# build output in /tmp, which counts against the limit too.
 x-dotnet: &dotnet
   <<: *analyzer
-  mem_limit: 4g
+  mem_limit: ${MCR_DOTNET_MEM:-6g}
   profiles: [dotnet]
   image: multi-code-review/dotnet:dev
   tmpfs: ["/tmp:exec,size=2g"]
@@ -405,23 +407,23 @@ services:
     <<: *dotnet
     build: { context: analyzers, dockerfile: dotnet/Dockerfile }
     container_name: multi-code-review-security-roslyn
-    environment: { <<: *env, MCR_CATEGORY: security, MCR_NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}', NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}' }
+    environment: { <<: *env, MCR_CATEGORY: security, MCR_NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}', NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}', MCR_DOTNET_MAX_CPU: '${MCR_DOTNET_MAX_CPU:-4}' }
   architecture-roslyn:
     <<: *dotnet
     container_name: multi-code-review-architecture-roslyn
-    environment: { <<: *env, MCR_CATEGORY: architecture, MCR_NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}', NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}' }
+    environment: { <<: *env, MCR_CATEGORY: architecture, MCR_NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}', NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}', MCR_DOTNET_MAX_CPU: '${MCR_DOTNET_MAX_CPU:-4}' }
   best-practices-roslyn:
     <<: *dotnet
     container_name: multi-code-review-best-practices-roslyn
-    environment: { <<: *env, MCR_CATEGORY: best-practices, MCR_NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}', NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}' }
+    environment: { <<: *env, MCR_CATEGORY: best-practices, MCR_NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}', NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}', MCR_DOTNET_MAX_CPU: '${MCR_DOTNET_MAX_CPU:-4}' }
   correctness-roslyn:
     <<: *dotnet
     container_name: multi-code-review-correctness-roslyn
-    environment: { <<: *env, MCR_CATEGORY: correctness, MCR_NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}', NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}' }
+    environment: { <<: *env, MCR_CATEGORY: correctness, MCR_NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}', NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}', MCR_DOTNET_MAX_CPU: '${MCR_DOTNET_MAX_CPU:-4}' }
   reliability-roslyn:
     <<: *dotnet
     container_name: multi-code-review-reliability-roslyn
-    environment: { <<: *env, MCR_CATEGORY: reliability, MCR_NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}', NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}' }
+    environment: { <<: *env, MCR_CATEGORY: reliability, MCR_NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}', NUGET_PACKAGES: '${MCR_NUGET_PACKAGES:-${HOME}/.nuget/packages}', MCR_DOTNET_MAX_CPU: '${MCR_DOTNET_MAX_CPU:-4}' }
 
   # jvm: Kotlin
   best-practices-detekt:
