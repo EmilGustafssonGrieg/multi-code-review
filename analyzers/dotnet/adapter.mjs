@@ -13,7 +13,7 @@ import { run, serve } from '../_kit/serve.mjs';
 const PROPS = fileURLToPath(new URL('./mcr.props', import.meta.url));
 const TIMEOUT = Number(process.env.MCR_DOTNET_TIMEOUT_MS ?? 600_000);
 // MSBuild nodes per build; each compiles in its own process, so memory grows with it.
-const MAX_CPU = Math.max(1, Math.floor(Number(process.env.MCR_DOTNET_MAX_CPU)) || 4);
+const MAX_CPU = Math.max(1, Math.floor(Number(process.env.MCR_DOTNET_MAX_CPU) || 4));
 const NUGET = process.env.MCR_NUGET_PACKAGES ?? process.env.NUGET_PACKAGES;
 const EXTENSIONS = ['.cs', '.vb'];
 const PROJECT_FOR = { '.cs': '.csproj', '.vb': '.vbproj' };
