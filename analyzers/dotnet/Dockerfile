@@ -1,9 +1,19 @@
 # Build context: analyzers/
-# The SDK band should match the one that ran `dotnet restore` on the host
-# (targeting packs are resolved by version from the mounted NuGet folder).
-ARG DOTNET_SDK=10.0.302-alpine3.24
+# Two SDKs side by side, so repos targeting .NET 10 and .NET 11 both build:
+# the newest SDK runs (unless the repo's global.json picks one) and each SDK
+# brings its own targeting packs and runtime. Bands should match the ones that
+# ran `dotnet restore` on the host (other packs come from the mounted NuGet folder).
+ARG DOTNET_SDK=11.0-alpine3.24
+ARG DOTNET_SDK_PREVIOUS=10.0.302-alpine3.24
+FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_SDK_PREVIOUS} AS previous
+
 FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_SDK}
-RUN apk add --no-cache nodejs
+COPY --from=previous /usr/share/dotnet/sdk/ /usr/share/dotnet/sdk/
+COPY --from=previous /usr/share/dotnet/shared/ /usr/share/dotnet/shared/
+COPY --from=previous /usr/share/dotnet/packs/ /usr/share/dotnet/packs/
+COPY --from=previous /usr/share/dotnet/host/fxr/ /usr/share/dotnet/host/fxr/
+COPY --from=previous /usr/share/dotnet/sdk-manifests/ /usr/share/dotnet/sdk-manifests/
+RUN apk add --no-cache nodejs && dotnet --list-sdks
 WORKDIR /opt/mcr
 COPY _kit/serve.mjs ./_kit/
 COPY dotnet/adapter.mjs dotnet/mcr.props ./dotnet/
